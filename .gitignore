@@ -1,0 +1,12 @@
+_private/
+node_modules/
+.env
+.env.*
+!.env.example
+dist/
+*.db
+server/data/
+uploads/
+backups/
+.taste-skill/
+.vercel/
