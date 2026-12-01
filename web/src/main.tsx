@@ -31,15 +31,16 @@ const Settings = lazy(() => import('./pages/Settings'));
 const qc = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: true, staleTime: 10_000 } } });
 
 function Gate() {
-  const [state, setState] = useState<{ loading: boolean; me: Me | null; business: string; needsSetup: boolean; tokenRequired: boolean }>({ loading: true, me: null, business: 'PRIDE MEDICARE', needsSetup: false, tokenRequired: false });
+  const [state, setState] = useState<{ loading: boolean; me: Me | null; business: string; needsSetup: boolean; tokenRequired: boolean; error?: string }>({ loading: true, me: null, business: 'PRIDE MEDICARE', needsSetup: false, tokenRequired: false });
   const load = useCallback(async () => {
     try {
       const [me, st] = await Promise.all([api('/auth/me'), api('/setup/status')]);
       setState({ loading: false, me: me.user, business: me.business?.name ?? 'PRIDE MEDICARE', needsSetup: st.needsSetup, tokenRequired: st.tokenRequired });
-    } catch { setState((s) => ({ ...s, loading: false })); }
+    } catch (e: any) { setState((s) => ({ ...s, loading: false, error: e?.message ?? 'The server is not reachable' })); }
   }, []);
   useEffect(() => { load(); const f = () => { qc.clear(); setState((s) => ({ ...s, me: null })); }; window.addEventListener('pm:signed-out', f); return () => window.removeEventListener('pm:signed-out', f); }, [load]);
   if (state.loading) return <div className="min-h-dvh grid place-items-center"><Spinner label="Opening PRIDE MEDICARE" /></div>;
+  if (state.error) return <AuthFrame title="Cannot reach the business server" sub="The app is online, but its server is not ready."><div className="text-sm text-bad mb-4" role="alert">{state.error}</div><Button variant="primary" className="w-full" onClick={() => { setState((s) => ({ ...s, loading: true, error: undefined })); load(); }}>Try again</Button></AuthFrame>;
   if (!state.me) return <Login setup={state.needsSetup} tokenRequired={state.tokenRequired} onDone={load} />;
   if (state.me.mustChangePassword) return <FirstPassword onDone={load} />;
   const S = (el: React.ReactNode) => <Suspense fallback={<Spinner />}>{el}</Suspense>;

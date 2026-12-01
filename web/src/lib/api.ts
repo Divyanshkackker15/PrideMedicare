@@ -23,7 +23,7 @@ export async function api<T = any>(path: string, opts: Opts = {}): Promise<T> {
   if (res.status === 401 && !path.startsWith('/auth/')) { window.dispatchEvent(new Event('pm:signed-out')); }
   const ct = res.headers.get('content-type') ?? '';
   const data = ct.includes('json') ? await res.json().catch(() => null) : null;
-  if (!res.ok) throw new ApiError(res.status, data?.error ?? `Request failed (${res.status})`, data?.details);
+  if (!res.ok) throw new ApiError(res.status, data?.error ?? (res.status >= 500 ? `The server had a problem (error ${res.status}). Nothing was saved. If this keeps happening, the hosting setup needs checking.` : `Request failed (${res.status})`), data?.details);
   return data as T;
 }
 
