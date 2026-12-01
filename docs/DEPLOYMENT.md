@@ -7,7 +7,7 @@
 
 1. Vercel > Add New Project > import `Divyanshkackker15/PrideMedicare` (framework: Other; settings come from `vercel.json`).
 2. Vercel > Storage > create a **Neon Postgres** database and connect it to the project (this adds `DATABASE_URL`). Use the **pooled** connection string.
-3. Project > Settings > Environment Variables: `SESSION_SECRET` (48+ random characters), `SETUP_TOKEN` (one-time code), `COOKIE_SECURE=true`, `PUBLIC_BASE_URL` (the `*.vercel.app` address).
+3. No other settings are needed: the server creates its own signing secret on first start (stored in the database) and prints a one-time **setup code** in the Vercel logs (Project > Logs, search "SETUP CODE"). Optional overrides: `SESSION_SECRET`, `SETUP_TOKEN`, `PUBLIC_BASE_URL`.
 4. Redeploy. Open the URL, create the owner account with the setup code.
 
 Without `DATABASE_URL` the server refuses to start on Vercel, so data is never written to temporary storage. Uploads are limited to 4.5 MB per request on Vercel.

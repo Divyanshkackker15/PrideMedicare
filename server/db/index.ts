@@ -16,7 +16,8 @@ const resources = () => process.env.PM_RESOURCE_DIR;
 const NUMERIC = 1700, DATE = 1082, INT8 = 20;
 
 export async function openDb(opts: { url?: string; dir?: string } = {}): Promise<DB> {
-  const url = opts.url ?? process.env.DATABASE_URL;
+  // Vercel's Neon integration may name the variable differently; prefer the pooled connection.
+  const url = opts.url ?? process.env.DATABASE_URL ?? process.env.POSTGRES_URL ?? process.env.NEON_DATABASE_URL ?? process.env.DATABASE_URL_UNPOOLED ?? process.env.POSTGRES_URL_NON_POOLING;
   let db: DB;
   if (url) {
     const pg = (await import('pg')).default;

@@ -1,7 +1,7 @@
 import type { Hono } from 'hono';
 import type { DB } from '../db/index.ts';
 import { body, intParam, user, actor } from '../app.ts';
-import { checkPassword, clientIp, endSession, hashPassword, passwordProblem, requireRole, startSession, throttle } from '../lib/auth.ts';
+import { checkPassword, clientIp, endSession, hashPassword, passwordProblem, requireRole, setupCode, startSession, throttle } from '../lib/auth.ts';
 import { bad, conflict } from '../lib/util.ts';
 import { audit } from '../services/posting.ts';
 import { DEFAULT_SETTINGS } from '../services/setup.ts';
@@ -17,19 +17,21 @@ export function coreRoutes(api: Hono, db: DB) {
   // ---------- first-run setup (creates the owner account once)
   api.get('/setup/status', async (c) => {
     const n = (await db.query('SELECT count(*)::int n FROM users'))[0].n;
-    return c.json({ needsSetup: n === 0, tokenRequired: Boolean(process.env.SETUP_TOKEN) });
+    return c.json({ needsSetup: n === 0, tokenRequired: n === 0 && Boolean(await setupCode(db)) });
   });
   api.post('/setup', async (c) => {
     throttle(`setup:${clientIp(c)}`, 10, 15 * 60_000);
     const b = await body(c);
-    if (process.env.NODE_ENV === 'production' && !process.env.SETUP_TOKEN) throw bad('Set SETUP_TOKEN on the server to allow first-time setup');
-    if (process.env.SETUP_TOKEN && b.setupToken !== process.env.SETUP_TOKEN) throw bad('Setup code is not correct');
+    const code = await setupCode(db);
+    if (code && String(b.setupToken ?? '').trim().toUpperCase() !== code.toUpperCase()) throw bad('Setup code is not correct. Find it in Vercel: your project > Logs, search "SETUP CODE".');
     const pp = passwordProblem(b.password); if (pp) throw bad(pp);
     if (!/^[a-z0-9._-]{3,30}$/i.test(b.username ?? '')) throw bad('Username: 3-30 letters/numbers');
     const created = await db.tx(async (q) => {
       const n = (await q.query('SELECT count(*)::int n FROM users'))[0].n;
       if (n > 0) throw conflict('Setup is already complete. Please sign in.');
-      return (await q.query("INSERT INTO users(username,name,password_hash,role) VALUES ($1,$2,$3,'owner') RETURNING id", [b.username.toLowerCase(), b.name || 'Owner', await hashPassword(b.password)]))[0];
+      const u = (await q.query("INSERT INTO users(username,name,password_hash,role) VALUES ($1,$2,$3,'owner') RETURNING id", [b.username.toLowerCase(), b.name || 'Owner', await hashPassword(b.password)]))[0];
+      await q.query("DELETE FROM app_secrets WHERE key='setup_code'"); // one-time: gone once the owner exists
+      return u;
     });
     await audit(db, { id: created.id, role: 'owner' }, 'setup', 'user', created.id, null, clientIp(c));
     await startSession(db, c, created.id);

@@ -72,13 +72,32 @@ export function throttle(key: string, max: number, windowMs: number) {
 }
 
 // --- signed, expiring links (e.g. a bill PDF link to send to a customer)
+let dbSecret: string | null = null;
+/** Loads (or creates once) the signing secret and, before the first owner exists, a one-time setup code. */
+export async function initSecrets(db: DB) {
+  const getOrCreate = async (key: string, make: () => string) => {
+    await db.query('INSERT INTO app_secrets(key,value) VALUES ($1,$2) ON CONFLICT (key) DO NOTHING', [key, make()]);
+    return (await db.query<{ value: string }>('SELECT value FROM app_secrets WHERE key=$1', [key]))[0].value;
+  };
+  dbSecret = await getOrCreate('session_secret', () => randomBytes(48).toString('base64url'));
+  const users = (await db.query('SELECT count(*)::int n FROM users'))[0].n;
+  if (users === 0 && !process.env.SETUP_TOKEN && (process.env.VERCEL || process.env.NODE_ENV === 'production')) {
+    const code = await getOrCreate('setup_code', () => randomBytes(6).toString('hex').toUpperCase());
+    console.log(`PRIDE MEDICARE SETUP CODE: ${code}  (needed once to create the owner account; it stops working after that)`);
+  }
+}
+/** The code that must be typed to create the first owner (env SETUP_TOKEN, else the generated one). Null = not required (local use). */
+export async function setupCode(db: DB): Promise<string | null> {
+  if (process.env.SETUP_TOKEN) return process.env.SETUP_TOKEN;
+  if (!(process.env.VERCEL || process.env.NODE_ENV === 'production')) return null;
+  return (await db.query<{ value: string }>("SELECT value FROM app_secrets WHERE key='setup_code'"))[0]?.value ?? null;
+}
 const secret = () => {
   const s = process.env.SESSION_SECRET;
-  if (!s || s.length < 32) {
-    if (process.env.NODE_ENV === 'production') throw new Error('SESSION_SECRET (32+ chars) must be set in production');
-    return 'dev-only-secret-change-me-dev-only-secret';
-  }
-  return s;
+  if (s && s.length >= 32) return s;
+  if (dbSecret) return dbSecret;
+  if (process.env.NODE_ENV === 'production' || process.env.VERCEL) throw new Error('Signing secret not loaded');
+  return 'dev-only-secret-change-me-dev-only-secret';
 };
 export function signToken(payload: string, ttlSec: number) {
   const exp = Math.floor(Date.now() / 1000) + ttlSec;

@@ -3,7 +3,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { secureHeaders } from 'hono/secure-headers';
 import type { DB, Q } from './db/index.ts';
 import { AppError, bad, forbidden, notFound, today, fyOf, fyRange, isoDate } from './lib/util.ts';
-import { clientIp, requireRole, sessionMiddleware, type SessionUser } from './lib/auth.ts';
+import { clientIp, initSecrets, requireRole, sessionMiddleware, type SessionUser } from './lib/auth.ts';
 import { ensureSystemData } from './services/setup.ts';
 import { coreRoutes } from './routes/core.ts';
 import { masterRoutes } from './routes/masters.ts';
@@ -29,6 +29,7 @@ export async function body<T = any>(c: Context): Promise<T> {
 
 export async function createApp(db: DB) {
   await ensureSystemData(db);
+  await initSecrets(db);
   const app = new Hono();
   app.use('*', secureHeaders({
     contentSecurityPolicy: {

@@ -113,7 +113,7 @@ function Login({ setup, tokenRequired, onDone }: { setup: boolean; tokenRequired
         {setup && <Field label="Your name"><Input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" /></Field>}
         <Field label="Username"><Input value={u} onChange={(e) => setU(e.target.value)} autoCapitalize="none" autoCorrect="off" autoComplete="username" autoFocus /></Field>
         <Field label="Password" hint={setup ? 'At least 10 characters with letters and numbers' : undefined}><Input type="password" value={p} onChange={(e) => setP(e.target.value)} autoComplete={setup ? 'new-password' : 'current-password'} /></Field>
-        {setup && tokenRequired && <Field label="Setup code" hint="Set on the server as SETUP_TOKEN"><Input value={token} onChange={(e) => setToken(e.target.value)} /></Field>}
+        {setup && tokenRequired && <Field label="Setup code" hint="Vercel → your project → Logs → search “SETUP CODE”"><Input value={token} onChange={(e) => setToken(e.target.value)} /></Field>}
         {err && <div className="text-sm text-bad" role="alert">{err}</div>}
         <Button variant="primary" size="lg" className="w-full" loading={busy} type="submit">{setup ? <><ShieldCheck size={18} />Create account</> : <><Lock size={18} />Sign in</>}</Button>
       </form>
